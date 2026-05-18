@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3-Course Meal Generator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Georgia', serif;
+    background: #0f0e17;
+    color: #fffffe;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  header {
+    width: 100%;
+    text-align: center;
+    padding: 48px 20px 20px;
+    background: linear-gradient(180deg, #1a1830 0%, transparent 100%);
+  }
+
+  header h1 {
+    font-size: 2.6rem;
+    letter-spacing: 0.04em;
+    color: #f5c842;
+    text-shadow: 0 0 40px rgba(245,200,66,0.3);
+  }
+
+  header p {
+    margin-top: 8px;
+    color: #a8a4c8;
+    font-size: 1rem;
+    font-style: italic;
+  }
+
+  .controls {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 32px 20px 24px;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+    min-width: 200px;
+  }
+
+  .control-group label {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #a8a4c8;
+    font-family: 'Arial', sans-serif;
+  }
+
+  .control-group select {
+    appearance: none;
+    background: #1e1c30;
+    color: #fffffe;
+    border: 1.5px solid #3a3660;
+    border-radius: 10px;
+    padding: 12px 40px 12px 16px;
+    font-size: 1rem;
+    font-family: inherit;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23a8a4c8' stroke-width='1.5' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    transition: border-color 0.2s;
+  }
+
+  .control-group select:focus {
+    outline: none;
+    border-color: #f5c842;
+  }
+
+  .control-group select option { background: #1e1c30; }
+
+  .generate-btn {
+    display: block;
+    margin: 0 auto 44px;
+    padding: 16px 52px;
+    background: #f5c842;
+    color: #0f0e17;
+    border: none;
+    border-radius: 50px;
+    font-size: 1.1rem;
+    font-family: inherit;
+    font-weight: bold;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    box-shadow: 0 4px 24px rgba(245,200,66,0.25);
+  }
+
+  .generate-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(245,200,66,0.4); background: #fdd94e; }
+  .generate-btn:active { transform: translateY(0); }
+  .generate-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Results */
+  .results {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0 20px 64px;
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  .empty-state {
+    text-align: center;
+    color: #a8a4c8;
+    font-style: italic;
+    padding: 48px;
+    width: 100%;
+  }
+
+  .course-card {
+    background: #1e1c30;
+    border: 1.5px solid #2e2b50;
+    border-radius: 18px;
+    flex: 1;
+    min-width: 280px;
+    max-width: 340px;
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.5s ease, transform 0.5s ease, border-color 0.3s;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .course-card.visible { opacity: 1; transform: translateY(0); }
+  .course-card:hover { border-color: #4e4a80; }
+
+  .course-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 18px 18px 0 0;
+  }
+  .course-card.starter::before  { background: #6ec6f5; }
+  .course-card.main::before     { background: #f5c842; }
+  .course-card.dessert::before  { background: #f57fa0; }
+
+  .card-image {
+    width: 100%;
+    height: 190px;
+    object-fit: cover;
+    display: block;
+    background: #2e2b50;
+  }
+
+  .card-body {
+    padding: 20px 22px 18px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .course-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    font-family: 'Arial', sans-serif;
+  }
+  .course-card.starter  .course-label { color: #6ec6f5; }
+  .course-card.main     .course-label { color: #f5c842; }
+  .course-card.dessert  .course-label { color: #f57fa0; }
+
+  .meal-name {
+    font-size: 1.2rem;
+    line-height: 1.3;
+    margin-bottom: 8px;
+    color: #fffffe;
+  }
+
+  .meal-meta {
+    font-size: 0.78rem;
+    color: #6e6a90;
+    margin-bottom: 10px;
+    font-family: 'Arial', sans-serif;
+  }
+
+  .meal-desc {
+    font-size: 0.88rem;
+    color: #a8a4c8;
+    line-height: 1.6;
+    font-style: italic;
+    flex: 1;
+  }
+
+  .meal-tags { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tag {
+    font-size: 0.72rem;
+    font-family: 'Arial', sans-serif;
+    padding: 3px 10px;
+    border-radius: 20px;
+    background: #2e2b50;
+    color: #a8a4c8;
+  }
+
+  .recipe-btn {
+    margin-top: 18px;
+    padding: 10px 20px;
+    background: transparent;
+    border: 1.5px solid #3a3660;
+    border-radius: 8px;
+    color: #a8a4c8;
+    font-size: 0.85rem;
+    font-family: 'Arial', sans-serif;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s, background 0.2s;
+    letter-spacing: 0.04em;
+  }
+  .recipe-btn:hover { border-color: #f5c842; color: #f5c842; background: rgba(245,200,66,0.05); }
+
+  /* Skeleton loader */
+  .skeleton {
+    background: linear-gradient(90deg, #2e2b50 25%, #3a3660 50%, #2e2b50 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: 6px;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 9, 20, 0.88);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: #1a1830;
+    border: 1.5px solid #3a3660;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 820px;
+    max-height: 88vh;
+    overflow-y: auto;
+    transform: translateY(20px) scale(0.97);
+    transition: transform 0.25s;
+    scrollbar-width: thin;
+    scrollbar-color: #3a3660 transparent;
+  }
+  .modal-overlay.open .modal { transform: translateY(0) scale(1); }
+
+  .modal-header {
+    position: sticky;
+    top: 0;
+    background: #1a1830;
+    border-bottom: 1px solid #2e2b50;
+    padding: 20px 24px 16px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    z-index: 1;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .modal-title-block h2 {
+    font-size: 1.5rem;
+    color: #fffffe;
+    line-height: 1.2;
+  }
+
+  .modal-title-block .modal-sub {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: #6e6a90;
+    font-family: 'Arial', sans-serif;
+    letter-spacing: 0.06em;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: #a8a4c8;
+    font-size: 1.5rem;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: color 0.2s, background 0.2s;
+    line-height: 1;
+  }
+  .modal-close:hover { color: #fffffe; background: #2e2b50; }
+
+  .modal-image {
+    width: 100%;
+    height: 240px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .modal-body {
+    padding: 28px 28px 32px;
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 32px;
+  }
+
+  @media (max-width: 600px) {
+    .modal-body { grid-template-columns: 1fr; gap: 24px; }
+  }
+
+  .ingredients-section h3,
+  .steps-section h3 {
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #f5c842;
+    margin-bottom: 14px;
+    font-family: 'Arial', sans-serif;
+  }
+
+  .ingredients-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ingredients-list li {
+    font-size: 0.9rem;
+    color: #c8c4e8;
+    display: flex;
+    gap: 8px;
+    line-height: 1.4;
+  }
+
+  .ingredients-list li::before {
+    content: '·';
+    color: #f5c842;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .ingredient-measure {
+    color: #fffffe;
+    font-weight: bold;
+    flex-shrink: 0;
+    min-width: 70px;
+    font-family: 'Arial', sans-serif;
+    font-size: 0.82rem;
+  }
+
+  .steps-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .steps-list li {
+    display: flex;
+    gap: 14px;
+    font-size: 0.9rem;
+    color: #c8c4e8;
+    line-height: 1.6;
+  }
+
+  .step-num {
+    font-size: 0.75rem;
+    font-family: 'Arial', sans-serif;
+    font-weight: bold;
+    color: #f5c842;
+    background: rgba(245,200,66,0.12);
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .modal-footer {
+    padding: 0 28px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .yt-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    background: rgba(255,80,80,0.12);
+    border: 1px solid rgba(255,80,80,0.3);
+    border-radius: 8px;
+    color: #ff8080;
+    font-size: 0.82rem;
+    font-family: 'Arial', sans-serif;
+    text-decoration: none;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .yt-link:hover { background: rgba(255,80,80,0.2); border-color: rgba(255,80,80,0.6); }
+
+  .source-link {
+    font-size: 0.78rem;
+    color: #6e6a90;
+    font-family: 'Arial', sans-serif;
+    font-style: italic;
+  }
+
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: #3a3660;
+    font-size: 0.8rem;
+    font-family: 'Arial', sans-serif;
+  }
+
+  /* Error toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #3a1a1a;
+    border: 1px solid #8b3030;
+    color: #ffaaaa;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-family: 'Arial', sans-serif;
+    font-size: 0.9rem;
+    transition: transform 0.3s;
+    z-index: 200;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>3-Course Meal Generator</h1>
+  <p>Powered by TheMealDB — real recipes, real dishes</p>
+</header>
+
+<div class="controls">
+  <div class="control-group">
+    <label>Cuisine</label>
+    <select id="cuisine">
+      <option value="any">Surprise Me</option>
+      <option value="American">American</option>
+      <option value="British">British</option>
+      <option value="Chinese">Chinese</option>
+      <option value="French">French</option>
+      <option value="Greek">Greek</option>
+      <option value="Indian">Indian</option>
+      <option value="Italian">Italian</option>
+      <option value="Japanese">Japanese</option>
+      <option value="Mexican">Mexican</option>
+      <option value="Spanish">Spanish</option>
+      <option value="Thai">Thai</option>
+      <option value="Vietnamese">Vietnamese</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Main Course Type</label>
+    <select id="maintype">
+      <option value="any">Any</option>
+      <option value="Beef">Beef</option>
+      <option value="Chicken">Chicken</option>
+      <option value="Seafood">Seafood</option>
+      <option value="Lamb">Lamb</option>
+      <option value="Pasta">Pasta</option>
+      <option value="Vegetarian">Vegetarian</option>
+      <option value="Pork">Pork</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Meal Weight</label>
+    <select id="weight">
+      <option value="any">Any Weight</option>
+      <option value="light">Light</option>
+      <option value="medium">Medium</option>
+      <option value="heavy">Heavy</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Cook Time</label>
+    <select id="cooktime">
+      <option value="any">Any Time</option>
+      <option value="quick">Quick  (under 30 min)</option>
+      <option value="medium">Medium  (30–60 min)</option>
+      <option value="long">Long  (60+ min)</option>
+    </select>
+  </div>
+  <div class="control-group">
+    <label>Course Pairing</label>
+    <select id="pairing">
+      <option value="match">Match cuisine throughout</option>
+      <option value="free">Starter &amp; dessert from any cuisine</option>
+    </select>
+  </div>
+</div>
+
+<button class="generate-btn" id="genBtn" onclick="generate()">Generate My Meal</button>
+
+<div class="results" id="results">
+  <div class="empty-state">Your 3-course meal will appear here ✦</div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay" onclick="handleOverlayClick(event)">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-title-block">
+        <h2 id="modalTitle">—</h2>
+        <div class="modal-sub" id="modalSub">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <img class="modal-image" id="modalImage" src="" alt="">
+    <div class="modal-body">
+      <div class="ingredients-section">
+        <h3>Ingredients</h3>
+        <ul class="ingredients-list" id="modalIngredients"></ul>
+      </div>
+      <div class="steps-section">
+        <h3>Method</h3>
+        <ol class="steps-list" id="modalSteps"></ol>
+      </div>
+    </div>
+    <div class="modal-footer" id="modalFooter"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<footer>Recipes from <a href="https://www.themealdb.com" target="_blank" style="color:#6e6a90;">TheMealDB</a></footer>
+
+<script>
+const BASE = 'https://www.themealdb.com/api/json/v1/1';
+
+const COURSE_ICONS = { starter: '🥗', main: '🍽️', dessert: '🍮' };
+const COURSE_LABELS = { starter: 'Starter', main: 'Main', dessert: 'Dessert' };
+
+// TheMealDB categories that map to each course
+const STARTER_CATS  = ['Starter', 'Side', 'Miscellaneous'];
+const MAIN_CATS     = ['Beef','Chicken','Seafood','Lamb','Pasta','Pork','Vegetarian','Goat'];
+
+// Weight → category groups for the main course (used when maintype = 'any')
+const WEIGHT_CATS = {
+  light:  ['Seafood', 'Vegetarian', 'Vegan'],
+  medium: ['Chicken', 'Pasta', 'Miscellaneous'],
+  heavy:  ['Beef', 'Lamb', 'Pork', 'Goat'],
+};
+const DESSERT_CATS  = ['Dessert'];
+
+const ALL_AREAS = ['American','British','Canadian','Chinese','Croatian','Dutch',
+  'Egyptian','Filipino','French','Greek','Indian','Irish','Italian','Jamaican',
+  'Japanese','Kenyan','Malaysian','Mexican','Moroccan','Polish','Portuguese',
+  'Russian','Spanish','Thai','Tunisian','Turkish','Ukrainian','Vietnamese'];
+
+// ── API helpers ──────────────────────────────────────────────────────────────
+
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function getMealsByArea(area) {
+  const d = await fetchJSON(`${BASE}/filter.php?a=${encodeURIComponent(area)}`);
+  return d.meals || [];
+}
+
+async function getMealsByCategory(cat) {
+  const d = await fetchJSON(`${BASE}/filter.php?c=${encodeURIComponent(cat)}`);
+  return d.meals || [];
+}
+
+async function getMealById(id) {
+  const d = await fetchJSON(`${BASE}/lookup.php?i=${id}`);
+  return d.meals?.[0] || null;
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── Time estimation ───────────────────────────────────────────────────────────
+// Scans a recipe's instructions for time mentions and returns a bucket
+
+// Map TheMealDB category → weight label
+function weightFromCategory(cat) {
+  if (!cat) return '';
+  const c = cat.toLowerCase();
+  if (['seafood','vegetarian','vegan','starter','side'].some(k => c.includes(k))) return '🥗 Light';
+  if (['chicken','pasta','miscellaneous','breakfast'].some(k => c.includes(k)))   return '⚖️ Medium';
+  if (['beef','lamb','pork','goat'].some(k => c.includes(k)))                     return '🍖 Heavy';
+  return '';
+}
+
+function estimateCookTime(instructions) {
+  if (!instructions) return 'any';
+  const text = instructions.replace(/\r?\n/g, ' ');
+  const matches = [...text.matchAll(/(\d+)\s*(?:to\s*\d+\s*)?(min(?:ute)?s?|hour?s?|hr)/gi)];
+  let maxMins = 0;
+  for (const m of matches) {
+    let val = parseInt(m[1]);
+    if (/hour|hr/i.test(m[2])) val *= 60;
+    if (val > maxMins) maxMins = val;
+  }
+  if (maxMins === 0)   return 'any';
+  if (maxMins <= 30)   return 'quick';
+  if (maxMins <= 60)   return 'medium';
+  return 'long';
+}
+
+function timeMatches(instructions, filter) {
+  if (filter === 'any') return true;
+  const est = estimateCookTime(instructions);
+  return est === 'any' || est === filter;   // 'any' means no time info found → accept
+}
+
+// ── Meal selection ────────────────────────────────────────────────────────────
+
+async function buildPool(categories, area) {
+  let pool = [];
+
+  if (area && area !== 'any') {
+    const byArea = await getMealsByArea(area);
+    if (byArea.length) {
+      const areaIds = new Set(byArea.map(m => m.idMeal));
+      for (const cat of categories) {
+        try {
+          const byCat = await getMealsByCategory(cat);
+          const overlap = byCat.filter(m => areaIds.has(m.idMeal));
+          pool.push(...overlap);
+        } catch { /* skip */ }
+      }
+      if (!pool.length) pool = byArea;  // fallback: ignore category
+    }
+  }
+
+  if (!pool.length) {
+    for (const cat of categories) {
+      try {
+        const byCat = await getMealsByCategory(cat);
+        pool.push(...byCat);
+      } catch { /* skip */ }
+    }
+  }
+
+  return pool;
+}
+
+async function selectMeal(categories, area, cookTime = 'any') {
+  const pool = await buildPool(categories, area);
+  if (!pool.length) return null;
+
+  if (cookTime === 'any') {
+    return await getMealById(pickRandom(pool).idMeal);
+  }
+
+  // Fetch details for up to 8 candidates to check cook time
+  const candidates = shuffle(pool).slice(0, 8);
+  const details = await Promise.all(candidates.map(m => getMealById(m.idMeal).catch(() => null)));
+  const valid = details.filter(m => m && timeMatches(m.strInstructions, cookTime));
+
+  if (valid.length) return pickRandom(valid);
+  // Fallback: return any from candidates
+  return details.find(Boolean) || null;
+}
+
+// ── Generate ─────────────────────────────────────────────────────────────────
+
+async function generate() {
+  const cuisine  = document.getElementById('cuisine').value;
+  const maintype = document.getElementById('maintype').value;
+  const weight   = document.getElementById('weight').value;
+  const cookTime = document.getElementById('cooktime').value;
+  const pairing  = document.getElementById('pairing').value;
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+  btn.textContent = 'Finding dishes…';
+
+  // Determine areas
+  const mainArea = cuisine === 'any' ? pickRandom(ALL_AREAS) : cuisine;
+  const sideArea = pairing === 'match' ? mainArea : null;
+
+  // Determine main course categories:
+  // explicit maintype wins; otherwise weight narrows the pool
+  let mainCats;
+  if (maintype !== 'any') {
+    mainCats = [maintype];
+  } else if (weight !== 'any') {
+    mainCats = WEIGHT_CATS[weight];
+  } else {
+    mainCats = [pickRandom(MAIN_CATS)];
+  }
+
+  renderSkeletons();
+
+  try {
+    const [starter, main, dessert] = await Promise.all([
+      selectMeal(STARTER_CATS, sideArea, cookTime),
+      selectMeal(mainCats,     mainArea, cookTime),
+      selectMeal(DESSERT_CATS, sideArea, 'any'),    // desserts rarely list times
+    ]);
+
+    renderCards({ starter, main, dessert });
+  } catch (err) {
+    showToast('Could not connect to TheMealDB. Check your internet and try again.');
+    document.getElementById('results').innerHTML =
+      '<div class="empty-state">Something went wrong — please try again.</div>';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Generate My Meal';
+  }
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+
+function renderSkeletons() {
+  const container = document.getElementById('results');
+  container.innerHTML = '';
+  ['starter', 'main', 'dessert'].forEach(course => {
+    const card = document.createElement('div');
+    card.className = `course-card ${course} visible`;
+    card.innerHTML = `
+      <div class="skeleton" style="height:190px;border-radius:0;"></div>
+      <div class="card-body">
+        <div class="skeleton" style="height:10px;width:60px;margin-bottom:14px;"></div>
+        <div class="skeleton" style="height:22px;width:80%;margin-bottom:8px;"></div>
+        <div class="skeleton" style="height:14px;width:40%;margin-bottom:12px;"></div>
+        <div class="skeleton" style="height:12px;width:95%;margin-bottom:6px;"></div>
+        <div class="skeleton" style="height:12px;width:80%;"></div>
+      </div>
+    `;
+    container.appendChild(card);
+  });
+}
+
+function renderCards(meals) {
+  const container = document.getElementById('results');
+  container.innerHTML = '';
+
+  const courses = ['starter', 'main', 'dessert'];
+  courses.forEach((course, idx) => {
+    const meal = meals[course];
+    if (!meal) return;
+
+    const card = document.createElement('div');
+    card.className = `course-card ${course}`;
+
+    const area     = meal.strArea || '';
+    const category = meal.strCategory || '';
+    const meta     = [area, category].filter(Boolean).join(' · ');
+
+    // Derive time + weight tags from the recipe
+    const timeEst  = estimateCookTime(meal.strInstructions);
+    const timeTag  = { quick: '⏱ Under 30 min', medium: '⏱ 30–60 min', long: '⏱ 60+ min', any: '' }[timeEst];
+    const weightTag = weightFromCategory(meal.strCategory);
+
+    const tags = [timeTag, weightTag].filter(Boolean)
+      .map(t => `<span class="tag">${t}</span>`).join('');
+
+    card.innerHTML = `
+      <img class="card-image" src="${meal.strMealThumb}/preview" alt="${meal.strMeal}" loading="lazy">
+      <div class="card-body">
+        <div class="course-label">${COURSE_ICONS[course]} ${COURSE_LABELS[course]}</div>
+        <div class="meal-name">${meal.strMeal}</div>
+        <div class="meal-meta">${meta}</div>
+        <div class="meal-desc">${excerpt(meal.strInstructions)}</div>
+        ${tags ? `<div class="meal-tags" style="margin-top:10px;">${tags}</div>` : ''}
+        <button class="recipe-btn" onclick="openModal('${meal.idMeal}')">View Full Recipe →</button>
+      </div>
+    `;
+
+    container.appendChild(card);
+    setTimeout(() => card.classList.add('visible'), idx * 120 + 40);
+  });
+
+  // Cache meal data for modal
+  window._mealCache = meals;
+}
+
+function excerpt(instructions) {
+  if (!instructions) return '';
+  const clean = instructions.replace(/\r?\n+/g, ' ').trim();
+  return clean.length > 140 ? clean.slice(0, 137) + '…' : clean;
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+
+const mealLookup = {};  // id → full meal object
+
+async function openModal(idOrMeal) {
+  let meal;
+  if (typeof idOrMeal === 'string') {
+    // Find in cache
+    const cache = window._mealCache || {};
+    meal = Object.values(cache).find(m => m && m.idMeal === idOrMeal);
+    if (!meal) {
+      meal = await getMealById(idOrMeal);
+    }
+  } else {
+    meal = idOrMeal;
+  }
+  if (!meal) return;
+
+  // Title
+  document.getElementById('modalTitle').textContent = meal.strMeal;
+  const sub = [meal.strArea, meal.strCategory].filter(Boolean).join(' · ');
+  document.getElementById('modalSub').textContent = sub;
+
+  // Image
+  const img = document.getElementById('modalImage');
+  img.src = meal.strMealThumb || '';
+  img.alt = meal.strMeal;
+
+  // Ingredients
+  const ingList = document.getElementById('modalIngredients');
+  ingList.innerHTML = '';
+  for (let i = 1; i <= 20; i++) {
+    const ing = meal[`strIngredient${i}`];
+    const msr = meal[`strMeasure${i}`];
+    if (!ing || !ing.trim()) break;
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="ingredient-measure">${(msr || '').trim()}</span><span>${ing.trim()}</span>`;
+    ingList.appendChild(li);
+  }
+
+  // Steps — split on newlines or numbered patterns
+  const stepsList = document.getElementById('modalSteps');
+  stepsList.innerHTML = '';
+  const raw = (meal.strInstructions || '').trim();
+  const steps = parseSteps(raw);
+  steps.forEach((step, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="step-num">${i + 1}</span><span>${step}</span>`;
+    stepsList.appendChild(li);
+  });
+
+  // Footer
+  const footer = document.getElementById('modalFooter');
+  footer.innerHTML = '';
+  if (meal.strYoutube) {
+    const a = document.createElement('a');
+    a.href = meal.strYoutube;
+    a.target = '_blank';
+    a.className = 'yt-link';
+    a.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M23 7s-.3-2-1.2-2.8c-1.1-1.2-2.4-1.2-3-1.3C16.2 2.8 12 2.8 12 2.8s-4.2 0-6.8.2c-.6.1-1.9.1-3 1.3C1.3 5 1 7 1 7S.7 9.1.7 11.3v2c0 2.1.3 4.3.3 4.3s.3 2 1.2 2.8c1.1 1.2 2.6 1.1 3.3 1.2C7.4 21.8 12 21.8 12 21.8s4.2 0 6.8-.2c.6-.1 1.9-.1 3-1.3.9-.8 1.2-2.8 1.2-2.8s.3-2.1.3-4.3v-2C23.3 9.1 23 7 23 7zM9.7 15.5V8l6.6 3.8-6.6 3.7z"/></svg>Watch on YouTube`;
+    footer.appendChild(a);
+  }
+  if (meal.strSource) {
+    const s = document.createElement('a');
+    s.href = meal.strSource;
+    s.target = '_blank';
+    s.className = 'source-link';
+    s.textContent = 'Original source ↗';
+    footer.appendChild(s);
+  }
+
+  // Open
+  document.getElementById('modalOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('modal').scrollTop = 0;
+}
+
+function parseSteps(text) {
+  // Try splitting on numbered steps like "1." or "Step 1"
+  let parts = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  // Remove lines that are just step numbers
+  parts = parts.filter(p => !/^(step\s*)?\d+[\.\):]?\s*$/i.test(p));
+
+  // Strip leading "1." "2." etc from lines
+  parts = parts.map(p => p.replace(/^(step\s*)?\d+[\.\):\-]\s*/i, '').trim()).filter(Boolean);
+
+  // If we ended up with one big blob, split on ". " boundaries into reasonable chunks
+  if (parts.length <= 2) {
+    const sentences = text.replace(/\r?\n/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z])/);
+    const chunks = [];
+    let current = '';
+    for (const s of sentences) {
+      current += (current ? ' ' : '') + s;
+      if (current.length > 120) { chunks.push(current.trim()); current = ''; }
+    }
+    if (current.trim()) chunks.push(current.trim());
+    return chunks.filter(Boolean);
+  }
+
+  return parts;
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modalOverlay')) closeModal();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 4000);
+}
+</script>
+</body>
+</html>

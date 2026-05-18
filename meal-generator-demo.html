@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MealGenerator — Integration Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #0d0c18; color: #ddd; line-height: 1.6; }
+
+  header { background: #1a1830; border-bottom: 1px solid #2e2b50; padding: 32px 40px 28px; }
+  header h1 { font-size: 1.8rem; color: #f5c842; margin-bottom: 6px; }
+  header p  { color: #a8a4c8; font-size: .95rem; }
+
+  .page { max-width: 960px; margin: 0 auto; padding: 40px 24px 80px; }
+
+  h2 { font-size: 1.1rem; color: #f5c842; letter-spacing: .08em; text-transform: uppercase;
+       margin: 48px 0 8px; border-bottom: 1px solid #2e2b50; padding-bottom: 8px; }
+  h3 { font-size: .85rem; color: #a8a4c8; letter-spacing: .1em; text-transform: uppercase;
+       margin: 24px 0 8px; }
+  p  { color: #a8a4c8; font-size: .92rem; margin-bottom: 14px; }
+
+  pre {
+    background: #13121f;
+    border: 1px solid #2e2b50;
+    border-radius: 10px;
+    padding: 18px 20px;
+    font-size: .82rem;
+    overflow-x: auto;
+    color: #c8c4e8;
+    margin-bottom: 20px;
+    line-height: 1.7;
+  }
+  .kw  { color: #f5c842; }
+  .str { color: #80e8b0; }
+  .cmt { color: #4e4a80; font-style: italic; }
+  .fn  { color: #6ec6f5; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: .72rem;
+    font-weight: bold;
+    letter-spacing: .06em;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .badge-auto   { background: rgba(100,200,100,.15); color: #80e8b0; border: 1px solid rgba(100,200,100,.3); }
+  .badge-manual { background: rgba(110,198,245,.15); color: #6ec6f5; border: 1px solid rgba(110,198,245,.3); }
+  .badge-api    { background: rgba(245,200,66,.15);  color: #f5c842; border: 1px solid rgba(245,200,66,.3); }
+
+  .result-box {
+    background: #13121f;
+    border: 1px solid #2e2b50;
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-size: .82rem;
+    color: #80e8b0;
+    font-family: monospace;
+    white-space: pre-wrap;
+    min-height: 48px;
+    margin-top: 10px;
+  }
+
+  .api-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; align-items: flex-end; }
+  .api-controls select {
+    appearance: none;
+    background: #1e1c30;
+    color: #fffffe;
+    border: 1.5px solid #3a3660;
+    border-radius: 8px;
+    padding: 8px 28px 8px 12px;
+    font-size: .85rem;
+    cursor: pointer;
+  }
+  .api-controls label { font-size: .72rem; color: #a8a4c8; letter-spacing: .1em; text-transform: uppercase; display: block; margin-bottom: 4px; }
+  .api-controls .cg { display: flex; flex-direction: column; }
+  .api-btn {
+    padding: 9px 22px;
+    background: #f5c842;
+    color: #0f0e17;
+    border: none;
+    border-radius: 8px;
+    font-size: .88rem;
+    font-weight: bold;
+    cursor: pointer;
+    align-self: flex-end;
+  }
+  .api-btn:hover { background: #fdd94e; }
+  .api-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .divider { border: none; border-top: 1px solid #2e2b50; margin: 48px 0; }
+
+  /* Live widget section */
+  #auto-widget-demo { margin-top: 16px; }
+  #manual-widget-target { margin-top: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>MealGenerator.js — Integration Guide</h1>
+  <p>Three ways to use the meal generator on any website.</p>
+</header>
+
+<div class="page">
+
+  <!-- ── Option 1: Auto-init ──────────────────────────────────────────────── -->
+  <h2><span class="badge badge-auto">Option A</span> Auto-init with data attribute</h2>
+  <p>The easiest embed. Add a <code>data-meal-generator</code> attribute to any div and include the script. The widget renders automatically — no JavaScript required.</p>
+
+  <h3>Code</h3>
+<pre><span class="cmt">&lt;!-- 1. Place this div wherever you want the widget --&gt;</span>
+<span class="kw">&lt;div</span> <span class="str">data-meal-generator</span>
+     <span class="str">data-cuisine</span>=<span class="str">"Italian"</span>
+     <span class="str">data-weight</span>=<span class="str">"medium"</span><span class="kw">&gt;&lt;/div&gt;</span>
+
+<span class="cmt">&lt;!-- 2. Include the script (once, anywhere on the page) --&gt;</span>
+<span class="kw">&lt;script</span> <span class="str">src</span>=<span class="str">"meal-generator.js"</span><span class="kw">&gt;&lt;/script&gt;</span></pre>
+
+  <h3>Live Demo</h3>
+  <div data-meal-generator data-cuisine="Italian" id="auto-widget-demo"></div>
+
+  <hr class="divider">
+
+  <!-- ── Option 2: Manual render() ───────────────────────────────────────── -->
+  <h2><span class="badge badge-manual">Option B</span> Manual render with JS</h2>
+  <p>Use <code>MealGenerator.render()</code> to mount the widget programmatically into any element, with full control over default values.</p>
+
+  <h3>Code</h3>
+<pre><span class="kw">&lt;div</span> <span class="str">id</span>=<span class="str">"my-meal-widget"</span><span class="kw">&gt;&lt;/div&gt;</span>
+<span class="kw">&lt;script</span> <span class="str">src</span>=<span class="str">"meal-generator.js"</span><span class="kw">&gt;&lt;/script&gt;</span>
+<span class="kw">&lt;script&gt;</span>
+  <span class="fn">MealGenerator</span>.<span class="fn">render</span>(<span class="str">'#my-meal-widget'</span>, {
+    cuisine  : <span class="str">'Japanese'</span>,
+    mainType : <span class="str">'Seafood'</span>,
+    weight   : <span class="str">'light'</span>,
+    cookTime : <span class="str">'quick'</span>,
+    pairing  : <span class="str">'match'</span>,
+  });
+<span class="kw">&lt;/script&gt;</span></pre>
+
+  <h3>Live Demo</h3>
+  <div id="manual-widget-target"></div>
+
+  <hr class="divider">
+
+  <!-- ── Option 3: Programmatic API ──────────────────────────────────────── -->
+  <h2><span class="badge badge-api">Option C</span> Programmatic API — <code>generate()</code></h2>
+  <p>Call <code>MealGenerator.generate()</code> directly to receive meal data as JSON — no UI rendered. Use this to build your own interface, pipe data into another component, or trigger meals from your own logic.</p>
+
+  <h3>Code</h3>
+<pre><span class="kw">import</span> MealGenerator <span class="kw">from</span> <span class="str">'./meal-generator.js'</span>;  <span class="cmt">// ES module</span>
+<span class="cmt">// — or via script tag —</span>
+<span class="cmt">// const MealGenerator = window.MealGenerator;</span>
+
+<span class="kw">const</span> meals = <span class="kw">await</span> <span class="fn">MealGenerator</span>.<span class="fn">generate</span>({
+  cuisine  : <span class="str">'Thai'</span>,     <span class="cmt">// 'any' for surprise</span>
+  mainType : <span class="str">'Chicken'</span>, <span class="cmt">// 'Beef'|'Chicken'|'Seafood'|'Lamb'|'Pasta'|'Pork'|'Vegetarian'|'any'</span>
+  weight   : <span class="str">'medium'</span>,  <span class="cmt">// 'light'|'medium'|'heavy'|'any'</span>
+  cookTime : <span class="str">'quick'</span>,   <span class="cmt">// 'quick'|'medium'|'long'|'any'</span>
+  pairing  : <span class="str">'match'</span>,   <span class="cmt">// 'match'|'free'</span>
+});
+
+<span class="cmt">// Returns:</span>
+<span class="cmt">// {</span>
+<span class="cmt">//   starter : { strMeal, strMealThumb, strArea, strCategory,</span>
+<span class="cmt">//               strInstructions, ingredients: [{measure, name}],</span>
+<span class="cmt">//               cookTimeEstimate, weightEstimate, strYoutube, … },</span>
+<span class="cmt">//   main    : { … },</span>
+<span class="cmt">//   dessert : { … },</span>
+<span class="cmt">// }</span></pre>
+
+  <h3>Try it live</h3>
+  <div class="api-controls">
+    <div class="cg">
+      <label>Cuisine</label>
+      <select id="api-cuisine">
+        <option value="any">Surprise Me</option>
+        <option value="Thai">Thai</option>
+        <option value="Indian">Indian</option>
+        <option value="French">French</option>
+        <option value="Mexican">Mexican</option>
+        <option value="Japanese">Japanese</option>
+        <option value="Italian">Italian</option>
+      </select>
+    </div>
+    <div class="cg">
+      <label>Weight</label>
+      <select id="api-weight">
+        <option value="any">Any</option>
+        <option value="light">Light</option>
+        <option value="medium">Medium</option>
+        <option value="heavy">Heavy</option>
+      </select>
+    </div>
+    <div class="cg">
+      <label>Cook Time</label>
+      <select id="api-cooktime">
+        <option value="any">Any</option>
+        <option value="quick">Quick</option>
+        <option value="medium">Medium</option>
+        <option value="long">Long</option>
+      </select>
+    </div>
+    <button class="api-btn" id="api-run">Run generate()</button>
+  </div>
+  <div class="result-box" id="api-result">Waiting for call…</div>
+
+</div>
+
+<!-- Load the widget script -->
+<script src="meal-generator.js"></script>
+
+<script>
+  // Option B: manual render
+  MealGenerator.render('#manual-widget-target', {
+    cuisine  : 'Japanese',
+    mainType : 'Seafood',
+    weight   : 'light',
+    cookTime : 'quick',
+  });
+
+  // Option C: programmatic API demo
+  document.getElementById('api-run').addEventListener('click', async () => {
+    const btn    = document.getElementById('api-run');
+    const output = document.getElementById('api-result');
+    btn.disabled    = true;
+    btn.textContent = 'Calling…';
+    output.textContent = 'Fetching…';
+
+    try {
+      const meals = await MealGenerator.generate({
+        cuisine  : document.getElementById('api-cuisine').value,
+        weight   : document.getElementById('api-weight').value,
+        cookTime : document.getElementById('api-cooktime').value,
+      });
+
+      // Show a clean summary of the returned data
+      const summary = Object.fromEntries(
+        Object.entries(meals).map(([course, meal]) => [
+          course,
+          meal ? {
+            name             : meal.strMeal,
+            cuisine          : meal.strArea,
+            category         : meal.strCategory,
+            cookTimeEstimate : meal.cookTimeEstimate,
+            weightEstimate   : meal.weightEstimate,
+            ingredients      : meal.ingredients?.length + ' ingredients',
+            hasYouTube       : !!meal.strYoutube,
+          } : null
+        ])
+      );
+      output.textContent = JSON.stringify(summary, null, 2);
+    } catch (err) {
+      output.textContent = 'Error: ' + err.message;
+    } finally {
+      btn.disabled    = false;
+      btn.textContent = 'Run generate()';
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SFX Library — BBC Sound Effects</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0e1117;
+      --surface: #161b27;
+      --card:    #1c2333;
+      --border:  #2a3347;
+      --accent:  #4f8ef7;
+      --green:   #3dd68c;
+      --red:     #f7665a;
+      --yellow:  #f0b429;
+      --text:    #e2e8f0;
+      --muted:   #8892a4;
+      --r:       10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── Loading screen ── */
+    #loadScreen {
+      position: fixed; inset: 0; z-index: 999;
+      background: var(--bg);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px;
+    }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loadMsg { font-size: 14px; color: var(--muted); }
+    #loadPct { font-size: 22px; font-weight: 700; color: var(--text); }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #111827 0%, #1a2540 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 28px 16px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header-inner { max-width: 1200px; margin: 0 auto; }
+    .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .logo { font-size: 24px; }
+    h1 { font-size: 20px; font-weight: 700; }
+    h1 span { color: var(--accent); }
+    .bbc-badge {
+      margin-left: auto;
+      font-size: 11px; font-weight: 700;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 6px;
+      color: var(--muted); white-space: nowrap;
+    }
+    .bbc-badge span { color: #fff; }
+
+    .search-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .search-wrap { position: relative; flex: 1; min-width: 220px; }
+    .search-icon {
+      position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); pointer-events: none; font-size: 15px;
+    }
+    #searchInput {
+      width: 100%;
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: var(--r); color: var(--text);
+      font-size: 15px; padding: 10px 36px 10px 40px;
+      outline: none; transition: border-color 0.2s;
+    }
+    #searchInput:focus { border-color: var(--accent); }
+    #searchInput::placeholder { color: var(--muted); }
+    .clear-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted);
+      cursor: pointer; font-size: 16px; display: none;
+    }
+    .clear-btn:hover { color: var(--text); }
+
+    #sfxCount {
+      font-size: 12px; color: var(--muted);
+      white-space: nowrap;
+    }
+    #sfxCount strong { color: var(--text); }
+
+    /* ── Category filter row ── */
+    .cat-scroll {
+      max-width: 1200px; margin: 0 auto;
+      padding: 12px 28px 0;
+      display: flex; gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .cat-scroll::-webkit-scrollbar { display: none; }
+    .cat-btn {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      border-radius: 20px; padding: 5px 14px;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .cat-btn:hover { border-color: var(--accent); color: var(--text); }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      max-width: 1200px; margin: 0 auto;
+      padding: 12px 28px 0;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; color: var(--muted);
+    }
+    #resultCount strong { color: var(--text); }
+    .sort-wrap { display: flex; align-items: center; gap: 8px; }
+    #sortSelect {
+      background: var(--card); border: 1.5px solid var(--border);
+      color: var(--text); border-radius: 8px;
+      padding: 5px 10px; font-size: 13px; cursor: pointer; outline: none;
+    }
+    #sortSelect:focus { border-color: var(--accent); }
+
+    /* ── Grid ── */
+    main { max-width: 1200px; margin: 0 auto; padding: 16px 28px 80px; }
+    .sfx-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 12px;
+    }
+
+    /* ── Card ── */
+    .sfx-card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: var(--r); overflow: hidden;
+      display: flex; flex-direction: column;
+      transition: border-color 0.2s, transform 0.15s;
+      position: relative;
+    }
+    .sfx-card:hover { border-color: #3a5a8a; transform: translateY(-2px); }
+
+    .card-color-bar {
+      height: 4px; width: 100%;
+    }
+
+    .card-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+
+    .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-desc { font-size: 13px; font-weight: 500; line-height: 1.4; }
+    .cat-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px;
+      border-radius: 4px; white-space: nowrap; flex-shrink: 0;
+    }
+
+    .card-sub {
+      font-size: 11px; color: var(--muted);
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .card-sub .sep { opacity: 0.4; }
+
+    /* Waveform canvas */
+    .waveform-wrap {
+      height: 44px; border-radius: 6px; overflow: hidden;
+      background: var(--surface); position: relative;
+      cursor: pointer;
+    }
+    .waveform-wrap canvas { display: block; width: 100%; height: 100%; }
+    .waveform-progress {
+      position: absolute; inset: 0;
+      background: rgba(79,142,247,0.18);
+      width: 0%; pointer-events: none;
+      transition: none;
+    }
+    .waveform-hint {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(255,255,255,0.5); font-size: 18px;
+      opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    }
+    .waveform-wrap:hover .waveform-hint { opacity: 1; }
+
+    /* Controls */
+    .card-controls { display: flex; gap: 8px; align-items: center; margin-top: 2px; }
+    .play-btn {
+      width: 32px; height: 32px; border-radius: 8px;
+      background: var(--accent); border: none; color: #fff;
+      cursor: pointer; font-size: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .play-btn:hover { background: #3a7de8; transform: scale(1.05); }
+    .play-btn.playing { background: #7c5cfc; }
+    .play-btn.loading { background: #444; cursor: wait; }
+
+    .dur-badge {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; font-size: 11px; color: var(--muted);
+      padding: 3px 8px; font-variant-numeric: tabular-nums;
+    }
+
+    .dl-btn {
+      margin-left: auto;
+      background: var(--green); border: none;
+      color: #071a0f; font-size: 11px; font-weight: 700;
+      padding: 0 12px; height: 32px; border-radius: 8px;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .dl-btn:hover { background: #2ec97d; transform: scale(1.03); }
+    .dl-btn.busy { background: #444; color: var(--muted); cursor: wait; }
+
+    /* ── Skeleton ── */
+    .skel-card {
+      background: var(--card); border: 1.5px solid var(--border);
+      border-radius: var(--r); overflow: hidden;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+    .skel { background: var(--border); border-radius: 4px; }
+
+    /* ── Pagination ── */
+    .pagination {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin-top: 24px;
+    }
+    .page-btn {
+      background: var(--card); border: 1.5px solid var(--border);
+      color: var(--text); border-radius: 8px;
+      padding: 8px 18px; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .page-info { font-size: 13px; color: var(--muted); }
+
+    /* ── State box ── */
+    .state-box {
+      grid-column: 1/-1; text-align: center;
+      padding: 80px 20px; color: var(--muted);
+    }
+    .state-box .icon { font-size: 48px; margin-bottom: 14px; }
+    .state-box p { font-size: 15px; }
+
+    /* ── Audio ── */
+    #audioPlayer { display: none; }
+
+    /* ── Now Playing ── */
+    #nowPlaying {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(90deg, #131b2e, #1a2540);
+      border-top: 1px solid var(--border);
+      padding: 10px 28px;
+      display: flex; align-items: center; gap: 14px;
+      font-size: 13px;
+      transform: translateY(100%); transition: transform 0.25s ease;
+      z-index: 200;
+    }
+    #nowPlaying.visible { transform: translateY(0); }
+    #nowPlayingName { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .np-time { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #stopAll {
+      background: none; border: 1.5px solid var(--border);
+      color: var(--muted); padding: 5px 14px;
+      border-radius: 8px; font-size: 12px; cursor: pointer;
+      transition: all 0.15s; white-space: nowrap;
+    }
+    #stopAll:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 68px; right: 28px;
+      background: var(--card); border: 1.5px solid var(--green);
+      color: var(--green); padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 600;
+      opacity: 0; transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none; z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 600px) {
+      header { padding: 14px; }
+      main { padding: 12px 14px 80px; }
+      .cat-scroll { padding: 10px 14px 0; }
+      .stats-bar { padding: 10px 14px 0; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loadScreen">
+  <div class="spinner"></div>
+  <div id="loadPct">0%</div>
+  <div id="loadMsg">Loading BBC Sound Effects catalog…</div>
+</div>
+
+<!-- App -->
+<header>
+  <div class="header-inner">
+    <div class="header-top">
+      <span class="logo">🎮</span>
+      <div>
+        <h1>SFX <span>Library</span></h1>
+      </div>
+      <div class="bbc-badge"><span>BBC</span> Sound Effects · 16,000+ sounds · No account needed</div>
+    </div>
+    <div class="search-row">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="searchInput" type="text" placeholder='Search… "explosion", "footstep", "thunder", "crowd"' autocomplete="off" />
+        <button class="clear-btn" id="clearBtn">✕</button>
+      </div>
+      <div id="sfxCount"></div>
+    </div>
+  </div>
+</header>
+
+<div class="cat-scroll" id="catRow"></div>
+
+<div class="stats-bar">
+  <div id="resultCount"></div>
+  <div class="sort-wrap">
+    Sort:
+    <select id="sortSelect">
+      <option value="relevance">Relevance</option>
+      <option value="dur_asc">Shortest first</option>
+      <option value="dur_desc">Longest first</option>
+      <option value="alpha">A–Z</option>
+    </select>
+  </div>
+</div>
+
+<main>
+  <div class="sfx-grid" id="grid"></div>
+  <div class="pagination" id="pagination" style="display:none"></div>
+</main>
+
+<audio id="audioPlayer" preload="none" crossorigin="anonymous"></audio>
+
+<div id="nowPlaying">
+  <span>🔊</span>
+  <span id="nowPlayingName">—</span>
+  <span class="np-time" id="npTime">0:00 / 0:00</span>
+  <button id="stopAll">■ Stop</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ─── Config ─── */
+const CSV_URL    = 'https://raw.githubusercontent.com/FThompson/BBCSoundDownloader/master/BBCSoundEffects.csv';
+const ASSET_BASE = 'https://bbcsfx.acropolis.org.uk/assets/';
+const PAGE_SZ    = 24;
+
+/* ─── Category meta: color + emoji ─── */
+const CAT_META = {
+  'Aircraft':          { color: '#60a5fa', emoji: '✈️' },
+  'Animals':           { color: '#34d399', emoji: '🐾' },
+  'Atmosphere':        { color: '#a78bfa', emoji: '🌫️' },
+  'Battle':            { color: '#f87171', emoji: '⚔️' },
+  'Bells':             { color: '#fbbf24', emoji: '🔔' },
+  'Birds':             { color: '#6ee7b7', emoji: '🐦' },
+  'Boats':             { color: '#38bdf8', emoji: '⛵' },
+  'Cars':              { color: '#f97316', emoji: '🚗' },
+  'Clocks':            { color: '#e879f9', emoji: '🕰️' },
+  'Crowds':            { color: '#fb923c', emoji: '👥' },
+  'Domestic':          { color: '#a3e635', emoji: '🏠' },
+  'Doors':             { color: '#c084fc', emoji: '🚪' },
+  'Electricity':       { color: '#facc15', emoji: '⚡' },
+  'Engines':           { color: '#94a3b8', emoji: '⚙️' },
+  'Explosions':        { color: '#ef4444', emoji: '💥' },
+  'Fire':              { color: '#fb923c', emoji: '🔥' },
+  'Footsteps':         { color: '#84cc16', emoji: '👣' },
+  'Guns':              { color: '#f43f5e', emoji: '🔫' },
+  'Horror':            { color: '#7c3aed', emoji: '👻' },
+  'Household':         { color: '#10b981', emoji: '🏡' },
+  'Industry':          { color: '#6b7280', emoji: '🏭' },
+  'Magic':             { color: '#818cf8', emoji: '✨' },
+  'Medical':           { color: '#22d3ee', emoji: '🏥' },
+  'Military':          { color: '#a3e635', emoji: '🎖️' },
+  'Music':             { color: '#f472b6', emoji: '🎵' },
+  'Nature':            { color: '#4ade80', emoji: '🌿' },
+  'Office':            { color: '#60a5fa', emoji: '🖥️' },
+  'Rain':              { color: '#38bdf8', emoji: '🌧️' },
+  'Science':           { color: '#67e8f9', emoji: '🔬' },
+  'Sea':               { color: '#22d3ee', emoji: '🌊' },
+  'Space':             { color: '#818cf8', emoji: '🚀' },
+  'Sports':            { color: '#86efac', emoji: '⚽' },
+  'Thunder':           { color: '#fde047', emoji: '⛈️' },
+  'Trains':            { color: '#fb923c', emoji: '🚂' },
+  'Transport':         { color: '#94a3b8', emoji: '🚌' },
+  'Water':             { color: '#38bdf8', emoji: '💧' },
+  'Weather':           { color: '#7dd3fc', emoji: '🌤️' },
+  'Wind':              { color: '#bae6fd', emoji: '🌬️' },
+};
+const DEFAULT_META = { color: '#4f8ef7', emoji: '🔊' };
+
+function getCatMeta(cat) {
+  const top = (cat || '').split(':')[0].trim();
+  return CAT_META[top] || DEFAULT_META;
+}
+
+/* ─── State ─── */
+let allSounds   = [];
+let filtered    = [];
+let currentCat  = 'All';
+let searchQuery = '';
+let currentPage = 1;
+let debounce    = null;
+
+/* playing */
+const player   = document.getElementById('audioPlayer');
+let playingIdx  = null;   // index into filtered
+let playBtn_ref = null;
+let progEl_ref  = null;
+let rafId       = null;
+
+/* ─── Load CSV ─── */
+async function loadCatalog() {
+  const cached = sessionStorage.getItem('bbc_sfx_csv');
+  let csv;
+  if (cached) {
+    document.getElementById('loadPct').textContent = '100%';
+    document.getElementById('loadMsg').textContent = 'Parsing catalog…';
+    csv = cached;
+  } else {
+    const r = await fetch(CSV_URL);
+    const reader = r.body.getReader();
+    const total = parseInt(r.headers.get('Content-Length') || '0', 10);
+    let received = 0;
+    const chunks = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      if (total) {
+        document.getElementById('loadPct').textContent = Math.round((received / total) * 100) + '%';
+      }
+    }
+    csv = new TextDecoder().decode(new Uint8Array(chunks.reduce((a,c) => { const n = new Uint8Array(a.length + c.length); n.set(a); n.set(c, a.length); return n; }, new Uint8Array(0))));
+    try { sessionStorage.setItem('bbc_sfx_csv', csv); } catch(_) {}
+  }
+
+  document.getElementById('loadMsg').textContent = 'Parsing catalog…';
+  allSounds = parseCSV(csv);
+  document.getElementById('sfxCount').innerHTML = `<strong>${allSounds.length.toLocaleString()}</strong> sounds`;
+  buildCatFilter();
+  applyFilters();
+  document.getElementById('loadScreen').style.display = 'none';
+}
+
+function parseCSV(text) {
+  const lines = text.split('\n');
+  const results = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = parseCSVRow(lines[i]);
+    if (!row || row.length < 4) continue;
+    const [location, description, secs, category, cdNumber, cdName] = row;
+    if (!location || !description) continue;
+    results.push({
+      location:    location.trim(),
+      description: description.trim(),
+      secs:        parseFloat(secs) || 0,
+      category:    category ? category.trim() : 'Other',
+      cdNumber:    (cdNumber || '').trim(),
+      cdName:      (cdName   || '').trim(),
+      topCat:      (category || '').split(':')[0].trim() || 'Other',
+    });
+  }
+  return results;
+}
+
+function parseCSVRow(line) {
+  const result = [];
+  let cur = ''; let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '"') {
+      if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (c === ',' && !inQ) {
+      result.push(cur); cur = '';
+    } else {
+      cur += c;
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+/* ─── Category filter ─── */
+function buildCatFilter() {
+  const cats = ['All', ...new Set(allSounds.map(s => s.topCat)).values()].sort((a,b) => a === 'All' ? -1 : a.localeCompare(b));
+  const row = document.getElementById('catRow');
+  row.innerHTML = '';
+  cats.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn' + (cat === currentCat ? ' active' : '');
+    const meta = cat === 'All' ? { emoji: '🎵' } : getCatMeta(cat);
+    btn.textContent = `${meta.emoji} ${cat}`;
+    btn.onclick = () => {
+      currentCat = cat;
+      document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentPage = 1;
+      applyFilters();
+    };
+    row.appendChild(btn);
+  });
+}
+
+/* ─── Filter + sort ─── */
+function applyFilters() {
+  const q = searchQuery.toLowerCase();
+  filtered = allSounds.filter(s => {
+    const catMatch = currentCat === 'All' || s.topCat === currentCat;
+    const qMatch   = !q || s.description.toLowerCase().includes(q) || s.category.toLowerCase().includes(q) || s.cdName.toLowerCase().includes(q);
+    return catMatch && qMatch;
+  });
+
+  const sort = document.getElementById('sortSelect').value;
+  if (sort === 'dur_asc')  filtered.sort((a,b) => a.secs - b.secs);
+  else if (sort === 'dur_desc') filtered.sort((a,b) => b.secs - a.secs);
+  else if (sort === 'alpha')    filtered.sort((a,b) => a.description.localeCompare(b.description));
+
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / PAGE_SZ);
+  if (currentPage > totalPages) currentPage = 1;
+
+  document.getElementById('resultCount').innerHTML =
+    total > 0 ? `<strong>${total.toLocaleString()}</strong> sounds${searchQuery ? ` for "<strong>${esc(searchQuery)}</strong>"` : ''}`
+              : '';
+
+  renderPage();
+  renderPagination(totalPages);
+}
+
+/* ─── Render ─── */
+function renderPage() {
+  stopAudio();
+  const grid = document.getElementById('grid');
+  const start = (currentPage - 1) * PAGE_SZ;
+  const page  = filtered.slice(start, start + PAGE_SZ);
+
+  if (!page.length) {
+    grid.innerHTML = `<div class="state-box"><div class="icon">🔇</div><p>No sounds matched your search.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = page.map((s, i) => {
+    const meta    = getCatMeta(s.topCat);
+    const absIdx  = start + i;
+    const dur     = formatDur(s.secs);
+    const descTxt = s.description.length > 90 ? s.description.slice(0, 87) + '…' : s.description;
+    const badgeBg = hexToRgba(meta.color, 0.15);
+    return `
+      <div class="sfx-card" data-idx="${absIdx}">
+        <div class="card-color-bar" style="background:${meta.color}"></div>
+        <div class="card-body">
+          <div class="card-top">
+            <div class="card-desc">${esc(descTxt)}</div>
+            <span class="cat-badge" style="background:${badgeBg};color:${meta.color}">${meta.emoji} ${esc(s.topCat)}</span>
+          </div>
+          <div class="card-sub">
+            <span>${esc(s.category)}</span>
+            ${s.cdName ? `<span class="sep">·</span><span>${esc(s.cdName)}</span>` : ''}
+          </div>
+          <div class="waveform-wrap" title="Click to preview">
+            <canvas></canvas>
+            <div class="waveform-progress"></div>
+            <div class="waveform-hint">▶</div>
+          </div>
+          <div class="card-controls">
+            <button class="play-btn" aria-label="Play">▶</button>
+            <span class="dur-badge">${dur}</span>
+            <button class="dl-btn">⬇ WAV</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  /* Draw waveforms + wire events */
+  grid.querySelectorAll('.sfx-card').forEach(card => {
+    const absIdx  = parseInt(card.dataset.idx, 10);
+    const s       = filtered[absIdx];
+    const canvas  = card.querySelector('canvas');
+    const prog    = card.querySelector('.waveform-progress');
+    const wWrap   = card.querySelector('.waveform-wrap');
+    const playBtn = card.querySelector('.play-btn');
+    const dlBtn   = card.querySelector('.dl-btn');
+
+    setTimeout(() => drawWave(canvas, s), 0);
+
+    const doPlay = () => togglePlay(absIdx, s, playBtn, prog);
+    playBtn.onclick = doPlay;
+    wWrap.onclick   = doPlay;
+    dlBtn.onclick   = () => downloadWav(s, dlBtn);
+  });
+}
+
+/* ─── Waveform canvas ─── */
+function drawWave(canvas, s) {
+  const W = canvas.width  = canvas.offsetWidth  * (devicePixelRatio || 1);
+  const H = canvas.height = canvas.offsetHeight * (devicePixelRatio || 1);
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const meta = getCatMeta(s.topCat);
+  ctx.fillStyle = meta.color;
+
+  const bars = 55;
+  const bw   = (W / bars) * 0.55;
+  const seed = s.location.split('').reduce((a,c,i) => a + c.charCodeAt(0) * (i+1), 0);
+
+  for (let i = 0; i < bars; i++) {
+    const t   = i / bars;
+    const env = Math.sin(t * Math.PI) * 0.8 + 0.2;
+    const n   = Math.abs(Math.sin(seed * 0.01 + i * 1.9)) * 0.5 + 0.5;
+    const h   = Math.max(3, env * n * H * 0.88);
+    const x   = i * (W / bars);
+    const y   = (H - h) / 2;
+    ctx.globalAlpha = 0.6 + env * 0.4;
+    ctx.fillRect(x, y, bw, h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ─── Audio ─── */
+function togglePlay(absIdx, s, btn, prog) {
+  if (playingIdx === absIdx && !player.paused) { stopAudio(); return; }
+  stopAudio();
+
+  const url = ASSET_BASE + s.location;
+  btn.textContent = '…';
+  btn.classList.add('loading');
+  player.src = url;
+  player.play()
+    .then(() => {
+      btn.textContent = '⏹';
+      btn.classList.remove('loading');
+      btn.classList.add('playing');
+      playingIdx  = absIdx;
+      playBtn_ref = btn;
+      progEl_ref  = prog;
+      setNP(s.description);
+      tickProgress();
+    })
+    .catch(() => {
+      btn.textContent = '▶';
+      btn.classList.remove('loading');
+      showToast('Could not load audio — try downloading instead');
+    });
+}
+
+function stopAudio() {
+  player.pause(); player.src = '';
+  cancelAnimationFrame(rafId);
+  if (playBtn_ref) { playBtn_ref.textContent = '▶'; playBtn_ref.classList.remove('playing','loading'); }
+  if (progEl_ref)  progEl_ref.style.width = '0%';
+  playingIdx = null; playBtn_ref = null; progEl_ref = null;
+  setNP(null);
+}
+
+function tickProgress() {
+  rafId = requestAnimationFrame(() => {
+    if (!player.paused && player.duration) {
+      const pct = (player.currentTime / player.duration) * 100;
+      if (progEl_ref) progEl_ref.style.width = pct + '%';
+      document.getElementById('npTime').textContent =
+        `${formatDur(player.currentTime)} / ${formatDur(player.duration)}`;
+    }
+    tickProgress();
+  });
+}
+
+player.onended = stopAudio;
+
+function setNP(name) {
+  const bar = document.getElementById('nowPlaying');
+  if (name) {
+    const short = name.length > 80 ? name.slice(0,77)+'…' : name;
+    document.getElementById('nowPlayingName').textContent = short;
+    bar.classList.add('visible');
+  } else {
+    bar.classList.remove('visible');
+    document.getElementById('npTime').textContent = '0:00 / 0:00';
+  }
+}
+
+document.getElementById('stopAll').onclick = stopAudio;
+
+/* ─── Download ─── */
+async function downloadWav(s, btn) {
+  const url      = ASSET_BASE + s.location;
+  const filename = s.location;
+  btn.classList.add('busy');
+  btn.textContent = '…';
+  try {
+    const r = await fetch(url, { mode: 'cors' });
+    if (!r.ok) throw new Error('cors_fail');
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+    showToast(`Downloaded ${filename}`);
+  } catch {
+    window.open(url, '_blank');
+    showToast('Opened in new tab — use Ctrl+S / Cmd+S to save');
+  } finally {
+    btn.classList.remove('busy');
+    btn.textContent = '⬇ WAV';
+  }
+}
+
+/* ─── Pagination ─── */
+function renderPagination(totalPages) {
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  el.innerHTML = `
+    <button class="page-btn" id="prevPage" ${currentPage <= 1 ? 'disabled' : ''}>← Prev</button>
+    <span class="page-info">Page ${currentPage} / ${totalPages}</span>
+    <button class="page-btn" id="nextPage" ${currentPage >= totalPages ? 'disabled' : ''}>Next →</button>
+  `;
+  el.querySelector('#prevPage').onclick = () => { currentPage--; applyFilters(); scrollTo({top:0,behavior:'smooth'}); };
+  el.querySelector('#nextPage').onclick = () => { currentPage++; applyFilters(); scrollTo({top:0,behavior:'smooth'}); };
+}
+
+/* ─── Controls ─── */
+const searchInput = document.getElementById('searchInput');
+const clearBtn    = document.getElementById('clearBtn');
+
+searchInput.addEventListener('input', () => {
+  searchQuery = searchInput.value;
+  clearBtn.style.display = searchQuery ? 'block' : 'none';
+  clearTimeout(debounce);
+  debounce = setTimeout(() => { currentPage = 1; applyFilters(); }, 280);
+});
+
+clearBtn.onclick = () => {
+  searchInput.value = ''; searchQuery = '';
+  clearBtn.style.display = 'none';
+  searchInput.focus(); currentPage = 1; applyFilters();
+};
+
+document.getElementById('sortSelect').onchange = () => { currentPage = 1; applyFilters(); };
+
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== searchInput) { e.preventDefault(); searchInput.focus(); }
+  if (e.key === 'Escape') stopAudio();
+});
+
+/* ─── Helpers ─── */
+function formatDur(s) {
+  const m = Math.floor(s / 60), sec = Math.round(s % 60);
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ─── Boot ─── */
+loadCatalog().catch(e => {
+  document.getElementById('loadMsg').textContent = 'Failed to load catalog: ' + e.message;
+  document.getElementById('loadPct').textContent = '⚠️';
+});
+</script>
+</body>
+</html>
